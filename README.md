@@ -1187,10 +1187,6 @@ From Storage Monitoring to Intelligent Agricultural Decision.
 
 TEAM Name- AstraTechs
 TEAM Leader - Piyush Raj
-Team Members -1. Arti Kumari
-              2.Ashutosh Sinha
-              3.Shubham kumar ishwar
-              4.Shruti kumari
-              5.Badal Singh
+
 
 
