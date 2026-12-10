@@ -1,7 +1,16 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import React, { useState, useRef, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Alert,
+  Animated,
+  AccessibilityInfo,
+} from 'react-native';
 import { MaterialCommunityIcons, Feather } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../theme/ThemeContext';
 import { useLanguage } from '../i18n/LanguageContext';
 import { SensorTelemetry } from '../types/sensor';
@@ -19,117 +28,248 @@ export default function ColdStorageScreen({
   onTriggerTurbo,
   language: propLanguage,
 }: ColdStorageScreenProps) {
-  const { theme } = useTheme();
+  const { theme, themeMode } = useTheme();
   const { language: ctxLanguage, t } = useLanguage();
   const language = propLanguage || ctxLanguage;
+  const isDark = themeMode === 'DARK';
 
   const [targetTemp, setTargetTemp] = useState(4.5);
   const [ventMode, setVentMode] = useState<'ECO' | 'NORMAL' | 'BOOST'>('NORMAL');
+  const [reduceMotion, setReduceMotion] = useState(false);
+
+  const tempPulseAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => setReduceMotion(enabled))
+      .catch(() => {});
+  }, []);
+
+  const triggerTempFeedback = () => {
+    if (reduceMotion) return;
+    Animated.sequence([
+      Animated.timing(tempPulseAnim, {
+        toValue: 1.07,
+        duration: 110,
+        useNativeDriver: true,
+      }),
+      Animated.timing(tempPulseAnim, {
+        toValue: 1,
+        duration: 140,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
+  const handleStepTemp = (delta: number) => {
+    setTargetTemp((prev) => {
+      const next = delta < 0
+        ? Math.max(1.5, +(prev + delta).toFixed(1))
+        : Math.min(12.0, +(prev + delta).toFixed(1));
+      return next;
+    });
+    triggerTempFeedback();
+  };
 
   const handleTurboBoost = () => {
     setTargetTemp(2.8);
     setVentMode('BOOST');
+    triggerTempFeedback();
     if (onTriggerTurbo) onTriggerTurbo();
     Alert.alert('Turbo Pulldown Active', 'Target chamber set to 2.8°C with maximum fan velocity.');
   };
+
+  const liveTempColor =
+    telemetry.temperature <= 5.5
+      ? '#16A34A'
+      : telemetry.temperature <= 7.0
+      ? '#F59E0B'
+      : '#EF4444';
 
   const sections = [
     {
       id: 'env',
       title: t('envMonitoring', '1. Environment Monitoring'),
-      icon: 'weather-dust',
+      icon: 'sprout-outline',
+      accentColor: '#16A34A',
+      accentBg: isDark ? 'rgba(22, 163, 74, 0.16)' : '#F0FDF4',
       items: [
-        { label: t('coreTemp', 'Core Chamber Temp'), value: `${telemetry.temperature.toFixed(1)}°C`, status: 'OPTIMAL' as const },
-        { label: t('relHumidity', 'Relative Humidity'), value: `${telemetry.humidity}%`, status: 'NORMAL' as const },
-        { label: t('ethyleneLevel', 'Ethylene Gas (C₂H₄)'), value: `${telemetry.ethylenePpm} ppm`, status: 'OPTIMAL' as const },
-        { label: t('ambientTemp', 'Ambient Temperature'), value: '31.4°C', status: 'NORMAL' as const },
+        { label: t('coreTemp', 'Core Temperature'), value: `${telemetry.temperature.toFixed(1)}°C`, status: 'OPTIMAL' as const, rowIcon: 'thermometer', iconColor: '#0284C7' },
+        { label: t('relHumidity', 'Relative Humidity'), value: `${telemetry.humidity}%`, status: 'NORMAL' as const, rowIcon: 'water-percent', iconColor: '#0EA5E9' },
+        { label: t('ethyleneLevel', 'Ethylene Level'), value: `${telemetry.ethylenePpm} ppm`, status: 'OPTIMAL' as const, rowIcon: 'flask-outline', iconColor: '#16A34A' },
+        { label: t('ambientTemp', 'Ambient Temp'), value: '31.4°C', status: 'NORMAL' as const, rowIcon: 'weather-sunny', iconColor: '#F59E0B' },
       ],
     },
     {
       id: 'cooling',
       title: t('coolingSubsystem', '2. Cooling & Compressor Subsystem'),
       icon: 'snowflake',
+      accentColor: '#0284C7',
+      accentBg: isDark ? 'rgba(2, 132, 199, 0.16)' : '#EFF6FF',
       items: [
-        { label: t('coolingStatus', 'Compressor State'), value: telemetry.coolingCompressorState, status: 'OPTIMAL' as const },
-        { label: t('powerConsumption', 'Refrigeration Load'), value: `${telemetry.powerConsumptionKw} kW`, status: 'NORMAL' as const },
-        { label: t('airflowRate', 'Evaporator Fan Speed'), value: ventMode === 'BOOST' ? '100% (High)' : '65% (Normal)', status: 'OPTIMAL' as const },
-        { label: t('defrostCycle', 'Defrost Cycle'), value: 'Auto (6h)', status: 'NORMAL' as const },
+        { label: t('coolingStatus', 'Cooling Compressor'), value: telemetry.coolingCompressorState, status: 'OPTIMAL' as const, rowIcon: 'cog-outline', iconColor: '#0284C7' },
+        { label: t('powerConsumption', 'Power Consumption'), value: `${telemetry.powerConsumptionKw} kW`, status: 'NORMAL' as const, rowIcon: 'lightning-bolt-outline', iconColor: '#0284C7' },
+        { label: t('airflowRate', 'Airflow Velocity'), value: ventMode === 'BOOST' ? '100% (High)' : '65% (Normal)', status: 'OPTIMAL' as const, rowIcon: 'weather-windy', iconColor: '#16A34A' },
+        { label: t('defrostCycle', 'Defrost Cycle'), value: 'Auto (6h)', status: 'NORMAL' as const, rowIcon: 'timer-outline', iconColor: '#0284C7' },
       ],
     },
     {
       id: 'energy',
       title: t('cleanEnergyLink', '3. Hybrid Clean Energy Link'),
-      icon: 'wind-turbine',
+      icon: 'leaf',
+      accentColor: '#16A34A',
+      accentBg: isDark ? 'rgba(22, 163, 74, 0.16)' : '#F0FDF4',
       items: [
-        { label: t('windGeneration', 'Wind Power Generation'), value: `${telemetry.windGenerationKw} kW`, status: 'OPTIMAL' as const },
-        { label: t('batterySoc', 'Battery Reserve (SOC)'), value: `${telemetry.batteryLevel}%`, status: 'OPTIMAL' as const },
-        { label: t('gridIndependence', 'Grid Dependency'), value: '0% (100% Off-Grid)', status: 'OPTIMAL' as const },
-        { label: t('autonomousBackup', 'Autonomous Backup'), value: '36.5 Hours', status: 'OPTIMAL' as const },
+        { label: t('windGeneration', 'Wind Power Generation'), value: `${telemetry.windGenerationKw} kW`, status: 'OPTIMAL' as const, rowIcon: 'wind-turbine', iconColor: '#F59E0B' },
+        { label: t('batterySoc', 'Battery Reserve (SOC)'), value: `${telemetry.batteryLevel}%`, status: 'OPTIMAL' as const, rowIcon: 'battery-charging-80', iconColor: '#16A34A' },
+        { label: t('gridIndependence', 'Grid Dependency'), value: '0% (100% Off-Grid)', status: 'OPTIMAL' as const, rowIcon: 'solar-power-variant-outline', iconColor: '#F59E0B' },
+        { label: t('autonomousBackup', 'Autonomous Backup'), value: '36.5 Hours', status: 'OPTIMAL' as const, rowIcon: 'clock-check-outline', iconColor: '#16A34A' },
       ],
     },
     {
       id: 'health',
       title: t('systemHealthSec', '4. System Structural Health'),
       icon: 'shield-check',
+      accentColor: '#16A34A',
+      accentBg: isDark ? 'rgba(22, 163, 74, 0.16)' : '#F0FDF4',
       items: [
-        { label: t('insulation', 'Insulation Integrity'), value: '100mm PUF (Optimal)', status: 'OPTIMAL' as const },
-        { label: t('doorSeal', 'Door Seal Gasket'), value: 'Closed & Sealed', status: 'OPTIMAL' as const },
-        { label: t('sensorMeshOnline', 'IoT Sensor Mesh'), value: '6/6 Online (99.9%)', status: 'OPTIMAL' as const },
-        { label: t('systemSafe', 'Firmware Version'), value: 'v2.4.1 Hybrid Off-Grid', status: 'NORMAL' as const },
+        { label: t('insulation', 'Insulation Integrity'), value: '100mm PUF (Optimal)', status: 'OPTIMAL' as const, rowIcon: 'wall', iconColor: '#16A34A' },
+        { label: t('doorSeal', 'Door Seal Gasket'), value: 'Closed & Sealed', status: 'OPTIMAL' as const, rowIcon: 'door-closed-lock', iconColor: '#16A34A' },
+        { label: t('sensorMeshOnline', 'IoT Sensor Mesh'), value: '6/6 Online (99.9%)', status: 'OPTIMAL' as const, rowIcon: 'access-point-network', iconColor: '#0284C7' },
+        { label: t('systemSafe', 'Firmware Version'), value: 'v2.4.1 Hybrid Off-Grid', status: 'NORMAL' as const, rowIcon: 'chip', iconColor: '#64748B' },
       ],
     },
   ];
 
   return (
     <ScrollView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: theme.background }]}
       contentContainerStyle={styles.contentContainer}
       showsVerticalScrollIndicator={false}
     >
       {/* Title & Setpoint Control Card */}
-      <View style={styles.setpointCard}>
+      <View
+        style={[
+          styles.setpointCard,
+          {
+            backgroundColor: theme.card,
+            borderColor: theme.border,
+            shadowColor: theme.shadowColor,
+          },
+        ]}
+      >
         <View style={styles.setpointHeader}>
-          <View>
-            <Text style={styles.setpointSub}>{t('appName', 'COLD STORAGE CONTROLLER')}</Text>
-            <Text style={styles.setpointTitle}>{t('chamberSetpoint', 'Chamber Setpoint')}</Text>
+          <View style={styles.setpointTitleWrap}>
+            <View
+              style={[
+                styles.setpointIconBox,
+                { backgroundColor: isDark ? 'rgba(22, 163, 74, 0.16)' : '#F0FDF4' },
+              ]}
+            >
+              <MaterialCommunityIcons name="thermometer-lines" size={18} color="#16A34A" />
+            </View>
+            <View>
+              <Text style={[styles.setpointSub, { color: theme.textMuted }]}>
+                {t('appName', 'OJAS Smart Cold Storage')}
+              </Text>
+              <Text style={[styles.setpointTitle, { color: theme.textPrimary }]}>
+                {t('chamberSetpoint', 'Chamber Setpoint')}
+              </Text>
+            </View>
           </View>
-          <View style={styles.currentTempBadge}>
-            <Text style={styles.currentTempLabel}>{t('liveTemp', 'Live:')}</Text>
-            <Text style={styles.currentTempValue}>{telemetry.temperature.toFixed(1)}°C</Text>
+
+          <View
+            style={[
+              styles.currentTempBadge,
+              {
+                backgroundColor: isDark ? 'rgba(2, 132, 199, 0.16)' : '#EFF6FF',
+                borderColor: isDark ? 'rgba(56, 189, 248, 0.3)' : '#DBEAFE',
+              },
+            ]}
+          >
+            <View style={[styles.liveDot, { backgroundColor: liveTempColor }]} />
+            <Text style={[styles.currentTempLabel, { color: theme.textSecondary }]}>
+              {t('liveTemp', 'Live Temp')}
+            </Text>
+            <Text style={[styles.currentTempValue, { color: isDark ? '#38BDF8' : '#0284C7' }]}>
+              {telemetry.temperature.toFixed(1)}°C
+            </Text>
           </View>
         </View>
 
-        <View style={styles.targetAdjusterRow}>
+        <View
+          style={[
+            styles.targetAdjusterRow,
+            {
+              backgroundColor: isDark ? 'rgba(22, 163, 74, 0.10)' : '#F0FDF4',
+              borderColor: isDark ? 'rgba(34, 197, 94, 0.25)' : '#DCFCE7',
+            },
+          ]}
+        >
           <View>
-            <Text style={styles.targetLabel}>{t('targetTemp', 'Target Temperature')}</Text>
-            <Text style={styles.targetValue}>{targetTemp.toFixed(1)}°C</Text>
+            <Text style={[styles.targetLabel, { color: theme.textMuted }]}>
+              {t('targetTemp', 'Target: 4.0°C – 6.0°C')}
+            </Text>
+            <Animated.Text
+              style={[
+                styles.targetValue,
+                { color: theme.textPrimary, transform: [{ scale: tempPulseAnim }] },
+              ]}
+            >
+              {targetTemp.toFixed(1)}°C
+            </Animated.Text>
           </View>
 
           <View style={styles.stepper}>
             <TouchableOpacity
-              style={styles.stepBtn}
-              onPress={() => setTargetTemp(prev => Math.max(1.5, +(prev - 0.5).toFixed(1)))}
+              style={[
+                styles.stepBtn,
+                {
+                  backgroundColor: theme.card,
+                  borderColor: theme.border,
+                },
+              ]}
+              onPress={() => handleStepTemp(-0.5)}
+              activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityLabel="Decrease target temperature"
             >
-              <Feather name="minus" size={18} color={colors.textPrimary} />
+              <Feather name="minus" size={18} color={theme.textPrimary} />
             </TouchableOpacity>
 
             <TouchableOpacity
               style={[styles.stepBtn, styles.stepBtnPlus]}
-              onPress={() => setTargetTemp(prev => Math.min(12.0, +(prev + 0.5).toFixed(1)))}
+              onPress={() => handleStepTemp(0.5)}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel="Increase target temperature"
             >
-              <Feather name="plus" size={18} color="#ffffff" />
+              <Feather name="plus" size={18} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
         </View>
 
         {/* Turbo Pulldown Boost Button */}
         <TouchableOpacity
-          style={styles.turboBtn}
+          style={styles.turboBtnWrap}
           onPress={handleTurboBoost}
-          activeOpacity={0.85}
+          activeOpacity={0.86}
+          accessibilityRole="button"
+          accessibilityLabel="Trigger Turbo Pulldown"
         >
-          <MaterialCommunityIcons name="rocket-launch" size={16} color="#ffffff" />
-          <Text style={styles.turboBtnText}>{t('turboBoost', 'Trigger Turbo Cooling Pulldown (2.8°C)')}</Text>
+          <LinearGradient
+            colors={['#15803D', '#16A34A', '#0284C7']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.turboBtn}
+          >
+            <MaterialCommunityIcons name="rocket-launch" size={16} color="#FFFFFF" />
+            <Text style={styles.turboBtnText}>
+              {ventMode === 'BOOST'
+                ? `${t('turboBoost', 'Turbo Pulldown')} • Active (2.8°C)`
+                : t('turboBoost', 'Turbo Pulldown')}
+            </Text>
+          </LinearGradient>
         </TouchableOpacity>
       </View>
 
@@ -144,20 +284,55 @@ export default function ColdStorageScreen({
 
       {/* 4 Detailed Subsystem Monitoring Sections */}
       {sections.map((sec) => (
-        <View key={sec.id} style={styles.sectionCard}>
-          <View style={styles.sectionHeader}>
+        <View
+          key={sec.id}
+          style={[
+            styles.sectionCard,
+            {
+              backgroundColor: theme.card,
+              borderColor: theme.border,
+              shadowColor: theme.shadowColor,
+            },
+          ]}
+        >
+          <View style={[styles.sectionHeader, { borderBottomColor: theme.borderLight }]}>
             <View style={styles.sectionTitleRow}>
-              <MaterialCommunityIcons name={sec.icon as any} size={18} color={colors.primary} />
-              <Text style={styles.sectionCardTitle}>{sec.title}</Text>
+              <View style={[styles.sectionIconBox, { backgroundColor: sec.accentBg }]}>
+                <MaterialCommunityIcons name={sec.icon as any} size={16} color={sec.accentColor} />
+              </View>
+              <Text style={[styles.sectionCardTitle, { color: theme.textPrimary }]}>
+                {sec.title}
+              </Text>
             </View>
           </View>
 
           <View style={styles.sectionItemsList}>
             {sec.items.map((item, idx) => (
-              <View key={idx} style={styles.itemRow}>
-                <Text style={styles.itemLabel}>{item.label}</Text>
+              <View
+                key={idx}
+                style={[
+                  styles.itemRow,
+                  idx < sec.items.length - 1 && {
+                    borderBottomWidth: 1,
+                    borderBottomColor: theme.borderLight,
+                    paddingBottom: 9,
+                  },
+                ]}
+              >
+                <View style={styles.itemLeft}>
+                  <MaterialCommunityIcons
+                    name={item.rowIcon as any}
+                    size={15}
+                    color={item.iconColor}
+                  />
+                  <Text style={[styles.itemLabel, { color: theme.textSecondary }]}>
+                    {item.label}
+                  </Text>
+                </View>
                 <View style={styles.itemRight}>
-                  <Text style={styles.itemValue}>{item.value}</Text>
+                  <Text style={[styles.itemValue, { color: theme.textPrimary }]}>
+                    {item.value}
+                  </Text>
                   <StatusBadge status={item.status} />
                 </View>
               </View>
@@ -172,79 +347,93 @@ export default function ColdStorageScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
   },
   contentContainer: {
     padding: 16,
     paddingBottom: 120,
   },
   setpointCard: {
-    backgroundColor: colors.card,
-    borderRadius: 20,
+    borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: colors.border,
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2,
-    marginBottom: 16,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.035,
+    shadowRadius: 10,
+    elevation: 1,
+    marginBottom: 14,
   },
   setpointHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 12,
+    gap: 8,
+  },
+  setpointTitleWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+    minWidth: 0,
+  },
+  setpointIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   setpointSub: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: colors.textMuted,
-    letterSpacing: 0.5,
+    fontSize: 11,
+    fontWeight: '600',
+    letterSpacing: 0.2,
   },
   setpointTitle: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '800',
-    color: colors.textPrimary,
+    letterSpacing: -0.2,
   },
   currentTempBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: colors.secondaryLight,
+    gap: 6,
+    borderWidth: 1,
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  liveDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
   },
   currentTempLabel: {
     fontSize: 11,
-    color: colors.secondary,
     fontWeight: '600',
   },
   currentTempValue: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '800',
-    color: colors.secondary,
   },
   targetAdjusterRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: colors.backgroundSubtle,
-    padding: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     borderRadius: 14,
+    borderWidth: 1,
     marginBottom: 12,
   },
   targetLabel: {
-    fontSize: 11,
-    color: colors.textMuted,
+    fontSize: 11.5,
+    fontWeight: '600',
   },
   targetValue: {
-    fontSize: 22,
-    fontWeight: '900',
-    color: colors.textPrimary,
+    fontSize: 24,
+    fontWeight: '800',
     marginTop: 2,
+    letterSpacing: -0.3,
   },
   stepper: {
     flexDirection: 'row',
@@ -254,65 +443,80 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 10,
-    backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stepBtnPlus: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: '#16A34A',
+    borderColor: '#16A34A',
+  },
+  turboBtnWrap: {
+    borderRadius: 12,
+    overflow: 'hidden',
   },
   turboBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: colors.secondary,
     paddingVertical: 12,
-    borderRadius: 12,
   },
   turboBtnText: {
-    color: '#ffffff',
-    fontSize: 12,
+    color: '#FFFFFF',
+    fontSize: 13,
     fontWeight: '800',
+    letterSpacing: 0.2,
   },
   sectionCard: {
-    backgroundColor: colors.card,
     borderRadius: 18,
-    padding: 14,
+    padding: 15,
     borderWidth: 1,
-    borderColor: colors.border,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.035,
+    shadowRadius: 10,
+    elevation: 1,
     marginBottom: 12,
   },
   sectionHeader: {
     marginBottom: 10,
-    paddingBottom: 8,
+    paddingBottom: 9,
     borderBottomWidth: 1,
-    borderBottomColor: colors.borderLight,
   },
   sectionTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 9,
+  },
+  sectionIconBox: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   sectionCardTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.textPrimary,
+    fontSize: 14,
+    fontWeight: '800',
   },
   sectionItemsList: {
-    gap: 10,
+    gap: 9,
   },
   itemRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  itemLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+    minWidth: 0,
+  },
   itemLabel: {
-    fontSize: 12,
-    color: colors.textSecondary,
+    fontSize: 12.5,
+    fontWeight: '500',
   },
   itemRight: {
     flexDirection: 'row',
@@ -320,8 +524,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   itemValue: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '700',
-    color: colors.textPrimary,
   },
 });

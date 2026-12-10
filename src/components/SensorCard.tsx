@@ -43,7 +43,7 @@ export default function SensorCard({
       activeOpacity={onPress ? 0.7 : 1}
     >
       <View style={styles.header}>
-        <View style={[styles.iconContainer, { backgroundColor: `${effectiveIconColor}20` }]}>
+        <View style={[styles.iconContainer, { backgroundColor: `${effectiveIconColor}14` }]}>
           <MaterialCommunityIcons name={iconName} size={20} color={effectiveIconColor} />
         </View>
         <Text style={[styles.title, { color: theme.textSecondary }]} numberOfLines={1}>
@@ -66,13 +66,13 @@ export default function SensorCard({
 const styles = StyleSheet.create({
   card: {
     flex: 1,
-    borderRadius: 18,
+    borderRadius: 16,
     padding: 14,
     borderWidth: 1,
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2,
+    shadowOpacity: 0.035,
+    shadowRadius: 10,
+    elevation: 1,
     minHeight: 125,
     justifyContent: 'space-between',
   },

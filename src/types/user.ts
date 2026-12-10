@@ -3,6 +3,7 @@ import { ThemeMode } from '../theme/colors';
 export type LanguageCode =
   | 'en' // English
   | 'hi' // हिन्दी (Hindi)
+  | 'as' // অসমীয়া (Assamese)
   | 'bn' // বাংলা (Bengali)
   | 'mr' // मराठी (Marathi)
   | 'te' // తెలుగు (Telugu)
@@ -29,6 +30,10 @@ export interface UserProfile {
   farmName: string;
   coldStorageId: string;
   location: string;
+  email?: string;
+  state?: string;
+  district?: string;
+  village?: string;
   totalCapacityKg: number;
   language: LanguageCode;
   tempUnit: '°C' | '°F';

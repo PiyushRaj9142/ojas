@@ -44,10 +44,10 @@ export default function HomeScreen({
   const quickActions = [
     { id: 'storage', label: t('navStorage', 'Storage'), icon: 'snowflake', color: theme.secondary, screen: 'STORAGE' },
     { id: 'digital-twin', label: t('navDigitalTwin', 'Digital Twin'), icon: 'cube-scan', color: theme.primary, screen: 'DIGITAL_TWIN' },
-    { id: 'inventory', label: t('navInventory', 'Inventory'), icon: 'fruit-cherries', color: '#ea580c', screen: 'INVENTORY' },
+    { id: 'inventory', label: t('navInventory', 'Inventory'), icon: 'fruit-cherries', color: '#EA580C', screen: 'INVENTORY' },
     { id: 'energy', label: t('navEnergy', 'Energy'), icon: 'lightning-bolt', color: theme.warning, screen: 'ENERGY' },
-    { id: 'analytics', label: t('navAnalytics', 'Analytics'), icon: 'chart-bell-curve-cumulative', color: '#8b5cf6', screen: 'ANALYTICS' },
-    { id: 'assistant', label: t('actionAssistant', 'AI Assistant'), icon: 'robot-happy', color: theme.primary, screen: 'ASSISTANT' },
+    { id: 'analytics', label: t('navAnalytics', 'Analytics'), icon: 'chart-bell-curve-cumulative', color: '#8B5CF6', screen: 'ANALYTICS' },
+    { id: 'assistant', label: t('actionAssistant', 'AI Assistant'), icon: 'robot-happy', color: '#059669', screen: 'ASSISTANT' },
   ];
 
   return (
@@ -191,7 +191,7 @@ export default function HomeScreen({
             status={telemetry.humidityStatus}
             statusLabel={t('freshCondition', 'NORMAL')}
             iconName="water-percent"
-            iconColor={theme.secondary}
+            iconColor={theme.info}
             onPress={() => onNavigate('STORAGE')}
           />
         </View>
@@ -257,7 +257,7 @@ export default function HomeScreen({
             onPress={() => onNavigate(item.screen)}
             activeOpacity={0.75}
           >
-            <View style={[styles.actionIconCircle, { backgroundColor: `${item.color}20` }]}>
+            <View style={[styles.actionIconCircle, { backgroundColor: `${item.color}14` }]}>
               <MaterialCommunityIcons name={item.icon as any} size={20} color={item.color} />
             </View>
             <Text style={[styles.actionChipText, { color: theme.textPrimary }]}>{item.label}</Text>
@@ -350,11 +350,11 @@ const styles = StyleSheet.create({
   },
   healthCard: {
     overflow: 'hidden',
-    marginBottom: 12,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    elevation: 3,
+    marginBottom: 14,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 2,
   },
   healthGradient: {
     flexDirection: 'row',
@@ -387,8 +387,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3.5,
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
-    borderRadius: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderRadius: 8,
     alignSelf: 'flex-start',
   },
   healthTagText: {
@@ -396,9 +396,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   healthScoreCircle: {
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
     borderWidth: 1.5,
-    borderColor: '#ffffff',
+    borderColor: 'rgba(255, 255, 255, 0.75)',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -453,11 +453,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: 16,
     padding: 12,
-    minWidth: 84,
+    minWidth: 88,
     borderWidth: 1,
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 4,
+    shadowOpacity: 0.035,
+    shadowRadius: 8,
     elevation: 1,
   },
   actionIconCircle: {
@@ -478,9 +478,9 @@ const styles = StyleSheet.create({
     borderLeftWidth: 4,
     borderWidth: 1,
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
+    shadowOpacity: 0.035,
+    shadowRadius: 10,
+    elevation: 1,
     marginBottom: 14,
   },
   aiCardHeader: {

@@ -74,7 +74,7 @@ export default function FloatingAssistantButton({
         accessibilityLabel="Open AI Agronomist Assistant"
       >
         <LinearGradient
-          colors={['#10b981', '#0284c7']}
+          colors={['#16A34A', '#0284C7']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={[styles.gradient, isDesktop ? styles.desktopGradient : styles.mobileGradient]}

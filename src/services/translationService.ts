@@ -6,6 +6,7 @@ const CACHE_PREFIX = '@dynamic_trans_cache_v2_';
 const LANGUAGE_PROMPT_DESCRIPTIONS: Record<LanguageCode, string> = {
   en: 'clear simple English',
   hi: 'natural Devanagari Hindi (हिन्दी) for Indian farmers',
+  as: 'natural Assamese (অসমীয়া) for North East Indian farmers',
   mr: 'natural Marathi (मराठी) for Maharashtra farmers',
   bn: 'natural Bengali (বাংলা) for farmers',
   te: 'natural Telugu (తెలుగు) for farmers',

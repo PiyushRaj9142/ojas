@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { StyleSheet, View, Platform, BackHandler } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 
@@ -43,9 +43,11 @@ export function MainApp() {
   const [isOnboarding, setIsOnboarding] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
-  // Active Screen Routing
+  // Active Screen Routing & Back History Stack
   const [activeTab, setActiveTab] = useState<MainTabType>('HOME');
   const [modalScreen, setModalScreen] = useState<string | null>(null);
+  const navHistoryRef = useRef<string[]>(['HOME']);
+  const isHandlingPopRef = useRef(false);
 
   // User Profile State
   const [user, setUser] = useState<UserProfile>({
@@ -113,14 +115,79 @@ export function MainApp() {
     setUser(prev => ({ ...prev, notificationsEnabled: !prev.notificationsEnabled }));
   };
 
-  const handleNavigation = (screenName: string) => {
+  const applyScreenState = useCallback((screenName: string) => {
     if (['HOME', 'STORAGE', 'ANALYTICS', 'ALERTS', 'PROFILE'].includes(screenName)) {
       setActiveTab(screenName as MainTabType);
       setModalScreen(null);
     } else {
       setModalScreen(screenName);
     }
-  };
+  }, []);
+
+  const handleNavigation = useCallback((screenName: string) => {
+    const currentScreen = navHistoryRef.current[navHistoryRef.current.length - 1];
+    if (currentScreen !== screenName) {
+      navHistoryRef.current = [...navHistoryRef.current, screenName];
+      if (Platform.OS === 'web' && typeof window !== 'undefined' && !isHandlingPopRef.current) {
+        try {
+          window.history.pushState({ ojasScreen: screenName }, '');
+        } catch {
+          // Ignore history push errors in restricted contexts
+        }
+      }
+    }
+    applyScreenState(screenName);
+  }, [applyScreenState]);
+
+  const handleGoBack = useCallback((): boolean => {
+    if (!isLoggedIn) return false;
+
+    if (navHistoryRef.current.length > 1) {
+      const nextHistory = navHistoryRef.current.slice(0, -1);
+      const previousScreen = nextHistory[nextHistory.length - 1];
+      navHistoryRef.current = nextHistory;
+      applyScreenState(previousScreen);
+      return true;
+    }
+
+    // Already at root HOME screen while logged in: stay on HOME, never redirect to Login
+    applyScreenState('HOME');
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      try {
+        window.history.pushState({ ojasScreen: 'HOME' }, '');
+      } catch {
+        // Ignore
+      }
+    }
+    return true;
+  }, [isLoggedIn, applyScreenState]);
+
+  // Handle Browser Back (web) & Hardware Back (Android) without redirecting to Login
+  useEffect(() => {
+    if (!isLoggedIn) return;
+
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      try {
+        if (!window.history.state?.ojasScreen) {
+          window.history.replaceState({ ojasScreen: 'HOME' }, '');
+        }
+      } catch {
+        // Ignore
+      }
+
+      const onPopState = () => {
+        isHandlingPopRef.current = true;
+        handleGoBack();
+        isHandlingPopRef.current = false;
+      };
+
+      window.addEventListener('popstate', onPopState);
+      return () => window.removeEventListener('popstate', onPopState);
+    }
+
+    const backSub = BackHandler.addEventListener('hardwareBackPress', handleGoBack);
+    return () => backSub.remove();
+  }, [isLoggedIn, handleGoBack]);
 
   // Render appropriate phase
   const renderContent = () => {
@@ -140,7 +207,16 @@ export function MainApp() {
         <LoginScreen
           onLoginSuccess={(loggedInUser) => {
             setUser(loggedInUser);
+            navHistoryRef.current = ['HOME'];
+            applyScreenState('HOME');
             setIsLoggedIn(true);
+            if (Platform.OS === 'web' && typeof window !== 'undefined') {
+              try {
+                window.history.replaceState({ ojasScreen: 'HOME' }, '');
+              } catch {
+                // Ignore
+              }
+            }
           }}
         />
       );
@@ -277,10 +353,7 @@ export function MainApp() {
         {/* Bottom Tab Navigation */}
         <BottomNav
           activeTab={activeTab}
-          onSelectTab={(tab) => {
-            setActiveTab(tab);
-            setModalScreen(null);
-          }}
+          onSelectTab={(tab) => handleNavigation(tab)}
           alertsCount={unreadCount}
         />
       </SafeAreaView>

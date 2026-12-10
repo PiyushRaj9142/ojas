@@ -29,8 +29,8 @@ export default function EnergyCard({
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.titleRow}>
-          <View style={[styles.iconCircle, { backgroundColor: theme.secondaryLight }]}>
-            <MaterialCommunityIcons name="lightning-bolt" size={18} color={theme.secondary} />
+          <View style={[styles.iconCircle, { backgroundColor: theme.warningLight }]}>
+            <MaterialCommunityIcons name="lightning-bolt" size={18} color={theme.warning} />
           </View>
           <View>
             <Text style={[styles.title, { color: theme.textPrimary }]}>{t('energySystem', 'Energy System')}</Text>
@@ -51,7 +51,7 @@ export default function EnergyCard({
       </View>
 
       {/* 4 Energy Metrics Grid */}
-      <View style={[styles.metricsGrid, { backgroundColor: theme.backgroundSubtle }]}>
+      <View style={[styles.metricsGrid, { backgroundColor: theme.backgroundSubtle, borderColor: theme.border, borderWidth: 1 }]}>
         <View style={styles.metricItem}>
           <Text style={[styles.metricLabel, { color: theme.textMuted }]}>{t('windGen', 'Wind Gen')}</Text>
           <Text style={[styles.metricValue, { color: theme.secondary }]}>
@@ -94,13 +94,13 @@ export default function EnergyCard({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 20,
+    borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.035,
+    shadowRadius: 10,
+    elevation: 1,
     marginBottom: 16,
   },
   header: {

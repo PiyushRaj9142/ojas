@@ -65,7 +65,7 @@ export default function EnergyFlow({
         {steps.map((step, idx) => (
           <React.Fragment key={step.id}>
             <View style={styles.node}>
-              <View style={[styles.iconCircle, { borderColor: step.color, backgroundColor: `${step.color}15` }]}>
+              <View style={[styles.iconCircle, { borderColor: `${step.color}30`, backgroundColor: `${step.color}12` }]}>
                 <MaterialCommunityIcons name={step.icon as any} size={18} color={step.color} />
               </View>
               <Text style={[styles.nodeTitle, { color: theme.textSecondary }]}>{step.title}</Text>
@@ -74,20 +74,20 @@ export default function EnergyFlow({
 
             {idx < steps.length - 1 && (
               <View style={styles.connector}>
-                <MaterialCommunityIcons name="arrow-right-thin" size={18} color={theme.border} />
+                <MaterialCommunityIcons name="arrow-right-thin" size={18} color={theme.textLight} />
               </View>
             )}
           </React.Fragment>
         ))}
       </View>
 
-      <View style={[styles.statusBanner, isCharging ? styles.bannerCharging : styles.bannerDischarging]}>
+      <View style={[styles.statusBanner, { backgroundColor: isCharging ? theme.successLight : theme.warningLight }]}>
         <MaterialCommunityIcons 
           name={isCharging ? "battery-charging" : "battery-minus"} 
           size={16} 
-          color={isCharging ? theme.success : theme.warning} 
+          color={isCharging ? theme.primaryDark : theme.warning} 
         />
-        <Text style={[styles.statusBannerText, { color: isCharging ? theme.success : theme.warning }]}>
+        <Text style={[styles.statusBannerText, { color: isCharging ? theme.primaryDark : theme.warning }]}>
           {isCharging 
             ? t('batteryChargingRenewable', 'Battery Charging • Renewable Clean Power') 
             : t('batterySupplyingCooling', 'Battery Supplying Off-Grid Cooling')}
@@ -119,7 +119,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    borderWidth: 1.5,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
