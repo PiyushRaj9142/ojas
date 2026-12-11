@@ -97,6 +97,8 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   const [showOtpModal, setShowOtpModal] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [expectedOtp, setExpectedOtp] = useState('');
+  const [otpToken, setOtpToken] = useState<string | null>(null);
+  const [otpStatusMessage, setOtpStatusMessage] = useState<string | null>(null);
   const [pendingRegData, setPendingRegData] = useState<RegistrationPayload | null>(null);
 
   // Accessibility & Animations
@@ -225,7 +227,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
     setRegForm((prev) => ({ ...prev, [field]: val }));
   };
 
-  const handleSignupSubmit = () => {
+  const handleSignupSubmit = async () => {
     const cleanMobile = OtpService.normalizePhoneNumber(regForm.mobile);
     if (!regForm.fullName.trim()) {
       setErrorMessage('Please enter your full name.');
@@ -265,23 +267,85 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
     setLoading(true);
     setErrorMessage(null);
 
-    setTimeout(() => {
+    try {
+      const response = await fetch('/api/send-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phoneNumber: cleanMobile, purpose: 'SIGNUP' }),
+      });
+
+      const contentType = response.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const data = await response.json();
+        setLoading(false);
+
+        if (!response.ok || !data.success) {
+          setErrorMessage(data.error || 'Unable to send OTP to this mobile number. Please check SMS settings.');
+          return;
+        }
+
+        setOtpToken(data.otpToken || null);
+        setExpectedOtp(data.devOtp || '');
+        setOtpStatusMessage(data.message || null);
+        setOtpCode('');
+        setPendingRegData({ ...regForm, mobile: cleanMobile });
+        setShowOtpModal(true);
+        return;
+      }
+
+      throw new Error('OTP API unavailable');
+    } catch {
       setLoading(false);
-      const generatedOtp = String(Math.floor(100000 + Math.random() * 900000));
-      setExpectedOtp(generatedOtp);
-      setOtpCode('');
-      setPendingRegData({ ...regForm, mobile: cleanMobile });
-      setShowOtpModal(true);
-    }, 350);
+      if (isDemoEnvironment()) {
+        const generatedOtp = String(Math.floor(100000 + Math.random() * 900000));
+        setOtpToken(null);
+        setExpectedOtp(generatedOtp);
+        setOtpStatusMessage(null);
+        setOtpCode('');
+        setPendingRegData({ ...regForm, mobile: cleanMobile });
+        setShowOtpModal(true);
+      } else {
+        setErrorMessage('Unable to connect to OTP service. Please check your internet connection and try again.');
+      }
+    }
   };
 
-  const handleVerifySignupOtp = () => {
-    if (otpCode.trim() !== expectedOtp) {
-      setErrorMessage('Invalid OTP code. Please check the verification code.');
+  const handleVerifySignupOtp = async () => {
+    if (!pendingRegData) return;
+    if (otpCode.trim().length < 6) {
+      setErrorMessage('Please enter the 6-digit OTP sent to your mobile number.');
       return;
     }
 
-    if (!pendingRegData) return;
+    if (otpToken) {
+      setLoading(true);
+      setErrorMessage(null);
+      try {
+        const res = await fetch('/api/verify-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            phoneNumber: pendingRegData.mobile,
+            otp: otpCode.trim(),
+            otpToken,
+          }),
+        });
+        const data = await res.json();
+        setLoading(false);
+
+        if (!res.ok || !data.success) {
+          setErrorMessage(data.error || 'Invalid OTP code. Please try again.');
+          return;
+        }
+      } catch {
+        setLoading(false);
+        setErrorMessage('Unable to verify OTP right now. Please try again.');
+        return;
+      }
+    } else if (otpCode.trim() !== expectedOtp) {
+      setErrorMessage('Invalid OTP code. Please check the verification code.');
+      return;
+    }
 
     const newUser = registerNewUser({
       name: pendingRegData.fullName.trim(),
@@ -298,6 +362,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
 
     setShowOtpModal(false);
     setPendingRegData(null);
+    setOtpToken(null);
     setSuccessMessage(`Registration successful! Chamber ${newUser.coldStorageId} activated.`);
 
     onLoginSuccess({
@@ -404,8 +469,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
 
             {/* Welcome Header */}
             <Text style={[styles.welcomeText, { color: theme.textPrimary }]}>
-              {t('welcomeToOjas' as any, 'Welcome to')}{' '}
-              <Text style={{ color: '#16A34A' }}>OJAS</Text>
+              {t('welcomeToOjas' as any, 'Welcome to OJAS')}
             </Text>
 
             <View style={styles.headingRow}>
@@ -556,11 +620,11 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                 </View>
 
                 <Text style={[styles.otpDesc, { color: theme.textSecondary }]}>
-                  {t('otpSentToPhone' as any, 'Verification OTP & Storage ID sent to')} +91{' '}
-                  {pendingRegData?.mobile}
+                  {otpStatusMessage ||
+                    `${t('otpSentToPhone' as any, 'Verification OTP & Storage ID sent to')} +91 ${pendingRegData?.mobile}`}
                 </Text>
 
-                {isDemoEnvironment() && expectedOtp ? (
+                {expectedOtp ? (
                   <TouchableOpacity
                     onPress={() => setOtpCode(expectedOtp)}
                     style={[

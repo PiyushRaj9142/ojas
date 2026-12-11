@@ -32,6 +32,7 @@ export default function ForgotPasswordModal({
   const [step, setStep] = useState<'PHONE' | 'OTP' | 'RESET' | 'DONE'>('PHONE');
   const [mobile, setMobile] = useState('');
   const [otp, setOtp] = useState('');
+  const [otpToken, setOtpToken] = useState<string | null>(null);
   const [devHintOtp, setDevHintOtp] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -43,6 +44,7 @@ export default function ForgotPasswordModal({
     setStep('PHONE');
     setMobile('');
     setOtp('');
+    setOtpToken(null);
     setDevHintOtp(null);
     setNewPassword('');
     setConfirmPassword('');
@@ -70,18 +72,41 @@ export default function ForgotPasswordModal({
 
     setLoading(true);
     setError(null);
-    const res = await OtpService.sendOtp(clean, 'SECURITY');
-    setLoading(false);
 
-    if (!res.success) {
-      setError(res.message || 'Unable to send verification OTP.');
-      return;
-    }
+    try {
+      const response = await fetch('/api/send-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phoneNumber: clean, purpose: 'SECURITY' }),
+      });
+      const contentType = response.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const data = await response.json();
+        setLoading(false);
+        if (!response.ok || !data.success) {
+          setError(data.error || 'Unable to send verification OTP.');
+          return;
+        }
+        setOtpToken(data.otpToken || null);
+        if (data.devOtp) setDevHintOtp(data.devOtp);
+        setStep('OTP');
+        return;
+      }
+      throw new Error('OTP API unavailable');
+    } catch {
+      const res = await OtpService.sendOtp(clean, 'SECURITY');
+      setLoading(false);
 
-    if (isDemoEnvironment() && res.devOtp) {
-      setDevHintOtp(res.devOtp);
+      if (!res.success) {
+        setError(res.message || 'Unable to send verification OTP.');
+        return;
+      }
+
+      if (isDemoEnvironment() && res.devOtp) {
+        setDevHintOtp(res.devOtp);
+      }
+      setStep('OTP');
     }
-    setStep('OTP');
   };
 
   const handleVerifyOtp = async () => {
@@ -92,6 +117,29 @@ export default function ForgotPasswordModal({
 
     setLoading(true);
     setError(null);
+
+    if (otpToken) {
+      try {
+        const response = await fetch('/api/verify-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phoneNumber: mobile, otp: otp.trim(), otpToken }),
+        });
+        const data = await response.json();
+        setLoading(false);
+        if (!response.ok || !data.success) {
+          setError(data.error || 'Invalid OTP. Please check and try again.');
+          return;
+        }
+        setStep('RESET');
+        return;
+      } catch {
+        setLoading(false);
+        setError('Unable to verify OTP right now. Please try again.');
+        return;
+      }
+    }
+
     const res = await OtpService.verifyOtp(mobile, otp.trim(), 'SECURITY');
     setLoading(false);
 
